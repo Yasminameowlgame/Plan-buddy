@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Routine Buddy</title>
+<style>
+:root{color-scheme:dark;box-sizing:border-box;--bg:#000;--card:#0F0F12;--line:#222228;--tx:#F4F4F6;--sub:#8D8D99;--ac:#8AB4FF;--on:#000;--warn:#FF7A8A}
+html,body{height:100%;margin:0;background:var(--bg)}
+*,*::before,*::after{box-sizing:inherit}
+body{color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+#app{flex:1;overflow-y:auto;padding:16px 16px 24px;max-width:560px;width:100%;margin:0 auto}
+nav{display:flex;border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;background:none;border:0;color:var(--sub);padding:12px 0 10px;font:inherit;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button span{font-size:20px}nav button.on{color:var(--ac)}
+h2{font-size:22px;margin:4px 0 14px;letter-spacing:-.01em}
+h3{font-size:15px;margin:22px 0 8px;color:var(--sub);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+.pet{display:flex;gap:14px;align-items:center}.pet .e{font-size:52px;line-height:1}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:8px 0 4px}.bar i{display:block;height:100%;background:var(--ac)}
+.sub{color:var(--sub);font-size:13px}
+.btn{width:100%;padding:14px;border:0;border-radius:14px;background:var(--ac);color:var(--on);font:inherit;font-weight:700;margin:8px 0}
+.btn.ghost{background:var(--card);color:var(--tx);border:1px solid var(--line)}.btn:disabled{opacity:.5}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.chip{padding:10px 4px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--sub);font:inherit;font-size:14px}
+.chip.on{border-color:var(--ac);color:var(--ac)}
+.task{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;color:var(--tx);padding:12px;margin-bottom:8px;font:inherit}
+.task.done{opacity:.45}.task.done .tt{text-decoration:line-through}
+.task .tm{color:var(--ac);font-weight:700;min-width:50px}.task .tt{flex:1}
+.box{width:20px;height:20px;border:2px solid var(--sub);border-radius:6px;flex:none;margin-top:1px}.done .box{background:var(--ac);border-color:var(--ac)}
+textarea,input{width:100%;background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:14px;padding:13px;font:inherit}
+textarea{resize:none;height:110px}label{display:block;font-weight:600;margin:16px 0 8px}
+.err{color:var(--warn);margin:8px 0}
+details{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:8px;padding:0 12px}
+summary{padding:13px 0;font-weight:600}
+#chat{display:flex;flex-direction:column;height:100%}#msgs{flex:1;overflow-y:auto;padding-bottom:8px}
+.m{max-width:88%;padding:10px 13px;border-radius:16px;margin-bottom:8px;white-space:pre-wrap}
+.m.u{background:var(--ac);color:var(--on);margin-left:auto}.m.a{background:var(--card);border:1px solid var(--line)}
+.send{display:flex;gap:8px}.send button{width:auto;padding:0 18px;margin:0}
+.big{font-size:56px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;margin:6px 0}
+.orb{width:120px;height:120px;border-radius:50%;background:var(--ac);opacity:.25;margin:18px auto;animation:br 8s ease-in-out infinite}
+@keyframes br{0%,100%{transform:scale(.6)}50%{transform:scale(1.15)}}
+@media (prefers-reduced-motion:reduce){.orb{animation:none}}
+#toast{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);background:var(--ac);color:var(--on);border-radius:14px;padding:13px;font-weight:700;display:none;z-index:5}
+</style>
+</head>
+<body>
+<div id="toast"></div>
+<div id="app"></div>
+<nav id="nav"></nav>
+<script>
+var KEY='rbBlack1',PETS=['🥚','🐣','🐥','🦉','🦊','🐲'],LV=50;
+var S={goals:'',hours:'2',key:'',model:'gemini-3.5-flash',plan:null,planDay:'',xp:0,streak:0,last:'',big:null,chat:[],quote:''};
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+var tab='today',busy=false,err='',span='1 week',T=null,timers=[],wantTx='';
+var TABS=[['today','🏠','Today'],['plan','🗓️','Plan'],['ask','💬','Ask AI'],['calm','🧘','Calm'],['goals','🎯','Goals']];
+var STRETCH=[['Neck rolls','Slow circles, each direction.'],['Shoulder rolls','Big circles, back then forward.'],['Chest opener','Hands behind back, lift and open.'],['Standing side bend','Reach one arm over, switch halfway.'],['Forward fold','Soft knees, hang loose.'],['Hip flexor lunge','Low lunge, switch halfway.']];
+var QUOTES=['Small steps every day beat big plans someday.','Do the next tiny thing.','You don’t need motivation. You need a start.','Progress, not perfection.','Show up today. That’s the win.'];
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function dk(d){d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function h(tag,cls,txt){var n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n}
+function add(p){for(var i=1;i<arguments.length;i++)p.appendChild(arguments[i]);return p}
+function toast(m){var t=document.getElementById('toast');t.textContent=m;t.style.display='block';setTimeout(function(){t.style.display='none'},4500)}
+function addXp(n){
+  S.xp=Math.max(0,S.xp+n);
+  if(n>0&&S.last!==dk()){var y=new Date();y.setDate(y.getDate()-1);S.streak=S.last===dk(y)?S.streak+1:1;S.last=dk()}
+  save()}
+async function gem(contents,sys,json){
+  if(!S.key.trim())throw new Error('Add your Gemini API key in Goals first.');
+  var gc={maxOutputTokens:json?8000:2000};if(json)gc.responseMimeType='application/json';
+  var body={contents:contents,generationConfig:gc};if(sys)body.systemInstruction={parts:[{text:sys}]};
+  var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(S.model.trim())+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':S.key.trim()},body:JSON.stringify(body)});
+  var d=await r.json();if(!r.ok)throw new Error((d.error&&d.error.message)||('Request failed ('+r.status+')'));
+  return d.candidates[0].content.parts.map(function(p){return p.text||''}).join('')}
+function ctx(){return 'About me: goals: '+(S.goals||'not set')+'. Free time per day: '+S.hours+' hours.'}
+function parse(t){return JSON.parse(t.replace(/```json|```/g,'').trim())}
+
+function nav(){var n=document.getElementById('nav');n.textContent='';TABS.forEach(function(t){var b=h('button',tab===t[0]?'on':'');add(b,h('span','',t[1]),document.createTextNode(t[2]));b.onclick=function(){tab=t[0];err='';view()};n.appendChild(b)})}
+function view(){nav();var a=document.getElementById('app');a.textContent='';a.scrollTop=0;a.style.display='';a.style.flexDirection='';({today:vToday,plan:vPlan,ask:vAsk,calm:vCalm,goals:vGoals})[tab](a)}
+function mkbtn(label,fn,cls,dis){var b=h('button','btn '+(cls||''),label);b.disabled=!!dis;b.onclick=fn;return b}
+function chk(done,cls,inner,fn){var r=h('button','task'+(done?' done':''));add(r,h('span','box'));r.appendChild(inner);r.onclick=fn;return r}
+
+function vToday(a){
+  var lvl=Math.floor(S.xp/LV),c=h('div','card pet'),s=h('div');s.style.flex='1';
+  add(c,h('div','e',PETS[Math.min(lvl,PETS.length-1)]),s);
+  var bar=h('div','bar'),f=h('i');f.style.width=(S.xp%LV)/LV*100+'%';add(bar,f);
+  add(s,h('b','','Level '+lvl+'  ·  '+S.streak+'-day streak 🔥'),bar,h('div','sub',(S.xp%LV)+'/'+LV+' XP to level up'));a.appendChild(c);
+  var stale=S.plan&&S.planDay!==dk();
+  add(a,mkbtn(busy?'Thinking…':(S.plan&&!stale?'Regenerate today':'Make today’s plan'),genDay,'',busy));
+  if(err)add(a,h('div','err',err));
+  if(!S.plan||stale)return add(a,h('p','sub',stale?'This plan is from an earlier day.':'No plan yet. Set goals, then tap above.'));
+  S.plan.forEach(function(t,i){
+    var w=h('span','tt');add(w,h('div','',t.title),h('div','sub',t.minutes+' min'));
+    var inner=document.createDocumentFragment();var tm=h('span','tm',t.time);inner.appendChild(tm);inner.appendChild(w);
+    var r=h('button','task'+(t.done?' done':''));add(r,h('span','box'),tm,w);
+    r.onclick=function(){t.done=!t.done;addXp(t.done?10:-10);view()};a.appendChild(r)})}
+async function genDay(){
+  err='';if(!S.goals.trim()){err='Write your goals first.';return view()}
+  try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}
+  busy=true;view();
+  try{var n=new Date(),hm=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0');
+    var t=await gem([{role:'user',parts:[{text:'Make a realistic daily routine. '+ctx()+' Current time: '+hm+'. Only schedule tasks later than now. 4 to 7 small concrete tasks. Reply ONLY a JSON array: [{"time":"HH:MM","title":"short task","minutes":15}]'}]}],'',true);
+    S.plan=parse(t).map(function(x){return{time:String(x.time),title:String(x.title),minutes:x.minutes||10,done:false}});S.planDay=dk();save();sched()}
+  catch(e){err='Couldn’t make a plan: '+e.message}
+  busy=false;if(tab==='today')view()}
+function sched(){timers.forEach(clearTimeout);timers=[];if(!S.plan||S.planDay!==dk())return;
+  S.plan.forEach(function(t){var p=t.time.split(':'),w=new Date();w.setHours(+p[0],+p[1],0,0);var ms=w-Date.now();if(ms<=0||t.done)return;
+    timers.push(setTimeout(function(){toast('⏰ '+t.time+' · '+t.title);try{if(Notification.permission==='granted')new Notification(t.title,{body:t.minutes+' min'})}catch(e){}},ms))})}
+
+function vPlan(a){
+  add(a,h('h2','','Plan'));
+  var want=h('textarea');want.placeholder='What do you want? e.g. Run a 10k, study 1 hour a day, sleep by 11';want.value=wantTx;want.oninput=function(){wantTx=want.value};a.appendChild(want);
+  var row=h('div','row');row.style.margin='10px 0 0';
+  ['1 week','1 month','3 months','1 year'].forEach(function(s){var c=h('button','chip'+(span===s?' on':''),s);c.onclick=function(){span=s;view()};row.appendChild(c)});a.appendChild(row);
+  add(a,mkbtn(busy?'Building…':'Build my plan',function(){genBig(want.value)},'',busy));
+  if(err)add(a,h('div','err',err));
+  var B=S.big;if(!B)return add(a,h('p','sub','Pick a length, describe what you want, and I’ll build it.'));
+  add(a,h('h3','',B.title+' · '+B.range));
+  B.sections.forEach(function(sec,si){var d=h('details');if(si===0)d.open=true;d.appendChild(h('summary','',sec.heading));
+    sec.items.forEach(function(it){var r=h('button','task'+(it.done?' done':''));add(r,h('span','box'),h('span','tt',it.t));
+      r.onclick=function(){it.done=!it.done;addXp(it.done?10:-10);var o=[].map.call(a.querySelectorAll('details'),function(x){return x.open});view();[].forEach.call(document.querySelectorAll('details'),function(x,i){x.open=o[i]})};d.appendChild(r)});
+    d.appendChild(h('div'));d.lastChild.style.height='4px';a.appendChild(d)})}
+async function genBig(w){
+  err='';if(!w.trim()&&!S.goals.trim()){err='Describe what you want first.';return view()}
+  wantTx=w;busy=true;view();
+  var unit={'1 week':'each day (Mon to Sun)','1 month':'each week','3 months':'each month, with weekly focus inside items','1 year':'each month'}[span];
+  try{var t=await gem([{role:'user',parts:[{text:'Create a '+span+' routine plan. I want: '+(w||S.goals)+'. '+ctx()+' Make one section for '+unit+'. 3 to 5 concrete, short items per section. Reply ONLY JSON: {"title":"short title","sections":[{"heading":"...","items":["..."]}]}'}]}],'',true);
+    var o=parse(t);S.big={title:o.title,range:span,sections:o.sections.map(function(s){return{heading:s.heading,items:s.items.map(function(i){return{t:String(i),done:false}})}})};save()}
+  catch(e){err='Couldn’t build the plan: '+e.message}
+  busy=false;if(tab==='plan')view()}
+
+function vAsk(a){
+  a.style.display='flex';a.style.flexDirection='column';
+  add(a,h('h2','','Ask AI'));var m=h('div');m.id='msgs';a.appendChild(m);
+  function draw(){m.textContent='';if(!S.chat.length)m.appendChild(h('p','sub','Ask anything: habits, focus, sleep, workouts, how to start.'));
+    S.chat.forEach(function(x){m.appendChild(h('div','m '+(x.r==='user'?'u':'a'),x.t))});
+    if(busy)m.appendChild(h('div','m a','…'));if(err)m.appendChild(h('div','err',err));m.scrollTop=m.scrollHeight}
+  var s=h('div','send'),i=h('input');i.placeholder='Ask something';
+  async function go(){var q=i.value.trim();if(!q||busy)return;i.value='';err='';S.chat.push({r:'user',t:q});busy=true;draw();
+    try{var a2=await gem(S.chat.slice(-12).map(function(x){return{role:x.r,parts:[{text:x.t}]}}),'You are a friendly, concise coach in a routine app. '+ctx()+' Keep answers short and practical.');S.chat.push({r:'model',t:a2.trim()});save()}
+    catch(e){err=e.message}busy=false;if(tab==='ask')draw()}
+  i.onkeydown=function(e){if(e.key==='Enter')go()};add(s,i,mkbtn('Send',go));a.appendChild(s);draw()}
+
+function vCalm(a){
+  add(a,h('h2','','Calm'));
+  if(T){var c=h('div','card');var st=T.steps[T.i];add(c,h('div','sub',st.l));
+    var big=h('div','big',fmt(T.left));big.id='tl';c.appendChild(big);if(T.kind==='med')c.appendChild(h('div','orb'));else c.appendChild(h('div','sub',st.d||''));
+    c.appendChild(mkbtn('Stop',function(){stopT();view()},'ghost'));a.appendChild(c)}
+  add(a,h('h3','','Motivation'));var q=h('div','card',S.quote||QUOTES[new Date().getDate()%QUOTES.length]);a.appendChild(q);
+  add(a,mkbtn(busy?'Thinking…':'Fresh boost from AI',async function(){busy=true;view();try{S.quote=(await gem([{role:'user',parts:[{text:'Give me one short, fresh motivational line (max 20 words) for someone with these goals. '+ctx()+' No quotes, no preamble.'}]}])).trim();save()}catch(e){err=e.message}busy=false;if(tab==='calm')view()},'ghost',busy));
+  if(err)add(a,h('div','err',err));
+  add(a,h('h3','','Meditation  ·  +20 XP'));var r=h('div','row');
+  [1,3,5,10].forEach(function(m){var b=h('button','chip',m+' min');b.onclick=function(){startT('med',[{s:m*60,l:'Breathe in… and out…'}])};r.appendChild(b)});a.appendChild(r);
+  add(a,h('h3','','Stretching  ·  +20 XP'));
+  add(a,h('p','sub',STRETCH.map(function(s){return s[0]}).join(', ')+'. 30 seconds each.'));
+  add(a,mkbtn('Start stretch routine',function(){startT('str',STRETCH.map(function(s){return{s:30,l:s[0],d:s[1]}}))}))}
+function fmt(s){return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function startT(k,steps){stopT();T={kind:k,steps:steps,i:0,left:steps[0].s};T.iv=setInterval(tick,1000);view()}
+function stopT(){if(T){clearInterval(T.iv);T=null}}
+function tick(){T.left--;if(T.left<=0){T.i++;if(T.i>=T.steps.length){stopT();addXp(20);toast('Done! +20 XP 🎉');if(tab==='calm')view();return}T.left=T.steps[T.i].s;if(tab==='calm')view();return}
+  var e=document.getElementById('tl');if(e)e.textContent=fmt(T.left)}
+
+function vGoals(a){
+  add(a,h('h2','','Goals'));
+  function field(lab,node,note){add(a,h('label','',lab),node);if(note)a.appendChild(h('div','sub',note))}
+  var g=h('textarea');g.value=S.goals;g.placeholder='e.g. Get fit, learn Spanish, read more, sleep earlier';g.oninput=function(){S.goals=g.value;save()};field('What do you want to achieve?',g);
+  var hr=h('input');hr.type='number';hr.step='0.5';hr.value=S.hours;hr.oninput=function(){S.hours=hr.value;save()};field('Free hours per day',hr);
+  var k=h('input');k.type='password';k.placeholder='AIza...';k.value=S.key;k.autocapitalize='none';k.oninput=function(){S.key=k.value;save()};field('Gemini API key',k,'Stays in this browser. Free key: aistudio.google.com/apikey');
+  var m=h('input');m.value=S.model;m.autocapitalize='none';m.oninput=function(){S.model=m.value;save()};field('Gemini model',m,'If you see a model error, try gemini-2.5-flash.');
+  var sp=h('div');sp.style.height='12px';a.appendChild(sp);
+  add(a,mkbtn('Reset XP and streak',function(){S.xp=0;S.streak=0;S.last='';save();toast('Reset');view()},'ghost'))}
+view();sched();
+</script>
+</body>
+</html>
